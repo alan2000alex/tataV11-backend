@@ -1,8 +1,8 @@
 const fs = require('fs');
 
 // Email config lives on a bind-mounted volume so admin edits persist across
-// container restarts and image rebuilds. After saving, run `docker compose
-// restart backend` for the new credentials to take effect.
+// container restarts and image rebuilds. email.js reads this file fresh on
+// every send, so changes take effect immediately with no restart needed.
 const configFile = process.env.EMAIL_CONFIG_PATH || '/app/config/emailConfig.json';
 
 exports.getPrevEmailSetting = (req, res) => {
@@ -22,5 +22,5 @@ exports.emailConfigMiddleware = (req, res) => {
         PASSWORD: req.body.PASSWORD
     }
     fs.writeFileSync(configFile, JSON.stringify(newConfig))
-    return res.status(200).json({ status: true, prevSettings: newConfig, message: "Restart backend to apply" });
+    return res.status(200).json({ status: true, prevSettings: newConfig, message: "Settings saved" });
 };

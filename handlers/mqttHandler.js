@@ -11,159 +11,199 @@ const io = require("socket.io")(http.createServer().listen(3003), {
 });
 
 // ----------MQTT----------
+const fs = require('fs');
 const mqtt = require('mqtt');
 
-const options = {
-    port: process.env.MQTT_PORT,
-    host: process.env.MQTT_HOST,
-    username: process.env.MQTT_USERNAME,
-    password: process.env.MQTT_PASSWORD,
-    protocol: process.env.MQTT_PROTOCOL
-};
-
-const client = mqtt.connect(options);
-
-client.on('connect', function () {
-    console.log("MQTT Connected");
-    client.subscribe('TP/TMS/CBE', function (err) {
-    });
-});
+const configFile = process.env.MQTT_CONFIG_PATH || '/app/config/mqttConfig.json';
 
 const negatePower = (value) => {
     let newValue = parseFloat(value).toFixed(2)
     return Math.abs(newValue)
 }
 
-client.on('message', async function (topic, message) {
-    try {
-        const data = message.toString();
-        const mqttData = JSON.parse(data);
-
-        // Destructuring data for further use
-        const {
-            temperature1,
-            temperature2,
-
-            voltage1,
-            voltage2,
-            voltage3,
-        
-            V12,
-            V23,
-            V31,
-        
-            power1,
-
-            current1,
-            current2,
-            current3,
-
-            frequency,
-
-            macid,
-            wegid,
-
-            BRKON,
-            BRKOFF,
-            BUCALM,
-            SPRCHA,
-            MOGTRP,
-            WTIALM,
-            OTIALM,
-            PRVTRP,
-
-            APMAXDEMAND,
-            APMINDEMAND,
-            RPMAXDEMAND,
-            RPMINDEMAND,
-            APPMAXDEMAND,
-            IMPACTENERGY,
-            EXPACTENERGY,
-            TOTACTENERGY,
-            IMPREAENERGY,
-            EXPREAENERGY,
-            TOTREAENERGY,
-            TOTAPPENERGY,
-
-            THDVR,
-            THDVY,
-            THDVB,
-            THDCL1,
-            THDCL2,
-            THDCL3,
-            ERRCODE,
-		
-            STRDB
-        } = mqttData;
-
-        
-	
-        // Socket streaming the data to frontend
-        io.emit("recieve-temp", {
-            data: {
-                temperature_1: parseFloat(temperature1).toFixed(2),
-                temperature_2: parseFloat(temperature2).toFixed(2),
-
-                voltage_1: parseFloat(voltage1 / 1000).toFixed(2),
-                voltage_2: parseFloat(voltage2 / 1000).toFixed(2),
-                voltage_3: parseFloat(voltage3 / 1000).toFixed(2),
-
-                v12: parseFloat(V12 / 1000).toFixed(2),
-                v23: parseFloat(V23 / 1000).toFixed(2),
-                v31: parseFloat(V31 / 1000).toFixed(2),
-            
-                power_1: negatePower(power1),
-
-                current_1: parseFloat(current1).toFixed(2),
-                current_2: parseFloat(current2).toFixed(2),
-                current_3: parseFloat(current3).toFixed(2),
-
-                frequency: parseFloat(frequency).toFixed(2),
-
-                macid: macid,
-                wegid: wegid,
-
-                brk_on: BRKON,
-                brk_off: BRKOFF,
-                buc_alm: BUCALM,
-                spr_cha: SPRCHA,
-                mog_trp: MOGTRP,
-                wti_alm: WTIALM,
-                oti_alm: OTIALM,
-                prv_trp: PRVTRP,
-                thd_vr: THDVR,
-                thd_vy: THDVY,
-                thd_vb: THDVB,
-                thd_cl1: THDCL1,
-                thd_cl2: THDCL2,
-                thd_cl3: THDCL3,
-                err_code: ERRCODE,
-
-                str_db: STRDB,
-                last_data_sent_at: Moment(new Date()).format("DD/MM/YYYY h:mm:ss a")
-            }
+function attachHandlers(mqttClient) {
+    mqttClient.on('connect', function () {
+        console.log("MQTT Connected");
+        mqttClient.subscribe('TP/TMS/CBE', function (err) {
         });
-	
-        // Stores data into database
-        checkTableList(wegid.toLowerCase())
-            .then(tableExist => {
-                if (tableExist) {
-                    storeIntoDb(mqttData)
-                } else {
-                    return
-                }
-            })
-    } catch (e) {
-        return;
-    }
-});
+    });
 
-client.on('close', function () {
+    mqttClient.on('message', async function (topic, message) {
+        try {
+            const data = message.toString();
+            const mqttData = JSON.parse(data);
+
+            // Destructuring data for further use
+            const {
+                temperature1,
+                temperature2,
+
+                voltage1,
+                voltage2,
+                voltage3,
+
+                V12,
+                V23,
+                V31,
+
+                power1,
+
+                current1,
+                current2,
+                current3,
+
+                frequency,
+
+                macid,
+                wegid,
+
+                BRKON,
+                BRKOFF,
+                BUCALM,
+                SPRCHA,
+                MOGTRP,
+                WTIALM,
+                OTIALM,
+                PRVTRP,
+
+                APMAXDEMAND,
+                APMINDEMAND,
+                RPMAXDEMAND,
+                RPMINDEMAND,
+                APPMAXDEMAND,
+                IMPACTENERGY,
+                EXPACTENERGY,
+                TOTACTENERGY,
+                IMPREAENERGY,
+                EXPREAENERGY,
+                TOTREAENERGY,
+                TOTAPPENERGY,
+
+                THDVR,
+                THDVY,
+                THDVB,
+                THDCL1,
+                THDCL2,
+                THDCL3,
+                ERRCODE,
+
+                STRDB
+            } = mqttData;
+
+            // Socket streaming the data to frontend
+            io.emit("recieve-temp", {
+                data: {
+                    temperature_1: parseFloat(temperature1).toFixed(2),
+                    temperature_2: parseFloat(temperature2).toFixed(2),
+
+                    voltage_1: parseFloat(voltage1 / 1000).toFixed(2),
+                    voltage_2: parseFloat(voltage2 / 1000).toFixed(2),
+                    voltage_3: parseFloat(voltage3 / 1000).toFixed(2),
+
+                    v12: parseFloat(V12 / 1000).toFixed(2),
+                    v23: parseFloat(V23 / 1000).toFixed(2),
+                    v31: parseFloat(V31 / 1000).toFixed(2),
+
+                    power_1: negatePower(power1),
+
+                    current_1: parseFloat(current1).toFixed(2),
+                    current_2: parseFloat(current2).toFixed(2),
+                    current_3: parseFloat(current3).toFixed(2),
+
+                    frequency: parseFloat(frequency).toFixed(2),
+
+                    macid: macid,
+                    wegid: wegid,
+
+                    brk_on: BRKON,
+                    brk_off: BRKOFF,
+                    buc_alm: BUCALM,
+                    spr_cha: SPRCHA,
+                    mog_trp: MOGTRP,
+                    wti_alm: WTIALM,
+                    oti_alm: OTIALM,
+                    prv_trp: PRVTRP,
+                    thd_vr: THDVR,
+                    thd_vy: THDVY,
+                    thd_vb: THDVB,
+                    thd_cl1: THDCL1,
+                    thd_cl2: THDCL2,
+                    thd_cl3: THDCL3,
+                    err_code: ERRCODE,
+
+                    str_db: STRDB,
+                    last_data_sent_at: Moment(new Date()).format("DD/MM/YYYY h:mm:ss a")
+                }
+            });
+
+            // Stores data into database
+            checkTableList(wegid.toLowerCase())
+                .then(tableExist => {
+                    if (tableExist) {
+                        storeIntoDb(mqttData)
+                    } else {
+                        return
+                    }
+                })
+        } catch (e) {
+            return;
+        }
+    });
+
+    mqttClient.on('close', function () {
+        logger.log({
+            level: 'error',
+            message: 'Communication Down',
+        });
+    });
+}
+
+let mqttConfig;
+try {
+    mqttConfig = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+} catch (e) {
     logger.log({
         level: 'error',
-        message: 'Communication Down',
+        message: `Failed to read MQTT config at ${configFile}: ${e.message}`,
     });
-})
+    throw e;
+}
+
+let client = mqtt.connect({
+    port: mqttConfig.PORT,
+    host: mqttConfig.HOST,
+    username: mqttConfig.USERNAME,
+    password: mqttConfig.PASSWORD,
+    protocol: mqttConfig.PROTOCOL
+});
+attachHandlers(client);
+
+// Watch config file and reconnect when it changes (avoids needing a container restart).
+let reloadTimer = null;
+fs.watch(configFile, () => {
+    if (reloadTimer) return;
+    reloadTimer = setTimeout(() => {
+        reloadTimer = null;
+        let newConfig;
+        try {
+            newConfig = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+        } catch (e) {
+            logger.log({ level: 'error', message: `MQTT config reload failed: ${e.message}` });
+            return;
+        }
+        logger.log({ level: 'info', message: 'MQTT config changed, reconnecting...' });
+        client.end(true, {}, () => {
+            client = mqtt.connect({
+                port: newConfig.PORT,
+                host: newConfig.HOST,
+                username: newConfig.USERNAME,
+                password: newConfig.PASSWORD,
+                protocol: newConfig.PROTOCOL
+            });
+            attachHandlers(client);
+        });
+    }, 500);
+});
 // ----------MQTT----------
 
 // -------------------------------------------------------------------------------------
@@ -173,7 +213,7 @@ async function checkTableList(wegid) {
         const tables = await db.many(
             "SELECT table_name FROM information_schema.tables"
         );
-        
+
         const checkForWegidTable = tables.filter(
             (name) => name.table_name === `${wegid}`
         );
@@ -199,11 +239,11 @@ async function storeIntoDb(data) {
         voltage1,
         voltage2,
         voltage3,
-        
+
         V12,
         V23,
         V31,
-        
+
         power1,
 
         current1,
@@ -248,7 +288,7 @@ async function storeIntoDb(data) {
 
     let currentTime = new Date().getTime();
     if (!wegidTimestamps[wegid] || (currentTime - wegidTimestamps[wegid]) >= 10 * 60 * 1000) {
-        
+
         // Log voltage if error
         checkVoltage(V12, 'V12', wegid);
         checkVoltage(V23, 'V23', wegid);
