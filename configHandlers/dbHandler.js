@@ -1,39 +1,23 @@
-const fs = require('fs');
-const path = require('path');
-const { runBackend } = require("./backend");
-
-const createDB = require("../Database/createDB");
-const createTables = require("../Database/create-table");
-
-const configFile = path.join(__dirname, '/dbConfig.json');
-const dbConfig = JSON.parse(fs.readFileSync(configFile, 'utf8'));
-
 exports.getPrevDbSetting = (req, res) => {
     try {
-        return res.status(200).json({ status: true, prevSettings: dbConfig });
+        const prevSettings = {
+            HOST: process.env.DB_HOST,
+            DB_PORT: process.env.DB_PORT,
+            DATABASE: process.env.DB_NAME,
+            USER: process.env.DB_USER
+        };
+        return res.status(200).json({ status: true, prevSettings });
     } catch (error) {
         return res.status(500).json({ status: false, message: error.message });
     }
 };
 
-exports.dbConfigMiddleware = async (req, res) => {
-    const newConfig = {
-        HOST: req.body.HOST,
-        PASSWORD: req.body.PASSWORD,
-        DB_PORT: req.body.DB_PORT,
-        DATABASE: req.body.DATABASE,
-        USER: req.body.USER
-    };
-
-    if (dbConfig.DATABASE === newConfig.DATABASE) {
-        fs.writeFileSync(configFile, JSON.stringify(newConfig));
-        res.status(200).json({ status: true, prevSettings: newConfig, message: "Backend Restarted" });
-        runBackend(res);
-    } else {
-        fs.writeFileSync(configFile, JSON.stringify(newConfig));
-        await createDB();
-        await createTables();
-        res.status(200).json({ status: true, prevSettings: newConfig, message: "Backend Restarted" });
-        runBackend(res);
-    }
+// DB connection settings are supplied via environment variables and applied at
+// container startup. Changing them requires editing .env and redeploying, so the
+// settings UI is display-only and this endpoint no longer mutates configuration.
+exports.dbConfigMiddleware = (req, res) => {
+    return res.status(405).json({
+        status: false,
+        message: "Database settings are managed via environment variables. Update .env and redeploy."
+    });
 };

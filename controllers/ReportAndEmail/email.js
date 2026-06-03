@@ -1,13 +1,13 @@
 const nodemailer = require("nodemailer");
 const fs = require('fs');
-const path = require('path');
 
-const configFile = path.join(__dirname, '../../configHandlers/emailConfig.json');
-const emailConfig = JSON.parse(fs.readFileSync(configFile, 'utf8'));
-
-const { HOST, PORT, EMAIL, PASSWORD } = emailConfig
+// Read from the bind-mounted email config so credentials updated via the UI
+// (and a backend restart) are picked up.
+const configFile = process.env.EMAIL_CONFIG_PATH || '/app/config/emailConfig.json';
 
 async function mail(recievers, subject, text, attachments, html, cc, bcc) {
+    const { HOST, PORT, EMAIL, PASSWORD } = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+
     let transporter = nodemailer.createTransport({
         pool: true,
         host: HOST,

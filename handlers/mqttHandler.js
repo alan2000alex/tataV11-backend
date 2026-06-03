@@ -1,40 +1,24 @@
-const fs = require('fs');
 const Moment = require("moment");
 const db = require("../Database/db");
 const logger = require("../controllers/logger")
-// with ssl
-const https = require('https');
-const io = require("socket.io")(https.createServer({
-    key: fs.readFileSync('/etc/letsencrypt/live/tatapower.esys.co.in/privkey.pem'),
-    cert: fs.readFileSync('/etc/letsencrypt/live/tatapower.esys.co.in/fullchain.pem')
-}).listen(3003), {
+
+// Plain HTTP Socket.IO server. TLS is terminated by Traefik; internal traffic is HTTP.
+const http = require('http');
+const io = require("socket.io")(http.createServer().listen(3003), {
     cors: {
         origin: '*'
     }
 });
 
-// without ssl
-// const io = require("socket.io")(3003, {
-//     cors: {
-//         origin: "*",
-//     },
-// });
-
 // ----------MQTT----------
 const mqtt = require('mqtt');
-const path = require('path');
-
-const configFile = path.join(__dirname, '../configHandlers/mqttConfig.json');
-const mqttConfig = JSON.parse(fs.readFileSync(configFile, 'utf8'));
-
-const { PORT, HOST, USERNAME, PASSWORD, PROTOCOL } = mqttConfig
 
 const options = {
-    port: PORT,
-    host: HOST,
-    username: USERNAME,
-    password: PASSWORD,
-    protocol: PROTOCOL
+    port: process.env.MQTT_PORT,
+    host: process.env.MQTT_HOST,
+    username: process.env.MQTT_USERNAME,
+    password: process.env.MQTT_PASSWORD,
+    protocol: process.env.MQTT_PROTOCOL
 };
 
 const client = mqtt.connect(options);
